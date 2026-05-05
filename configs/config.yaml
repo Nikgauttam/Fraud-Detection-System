@@ -1,0 +1,40 @@
+data:
+  num_users: 5000
+  num_transactions: 500000
+  fraud_rate: 0.02
+  output_path: data/raw/transactions.csv
+
+features:
+  velocity_window_hours: 1
+  amount_zscore_eps: 1.0e-5
+
+models:
+  isolation_forest:
+    n_estimators: 200
+    contamination: 0.02
+    random_state: 42
+  xgboost:
+    n_estimators: 300
+    max_depth: 6
+    learning_rate: 0.05
+    scale_pos_weight: 49
+    random_state: 42
+
+training:
+  test_size: 0.2
+  val_size: 0.1
+  cost:
+    false_negative: 10
+    false_positive: 1
+
+artifacts:
+  dir: artifacts
+  isolation_forest: artifacts/isolation_forest.pkl
+  xgboost: artifacts/xgboost.pkl
+  threshold_if: artifacts/threshold_if.pkl
+  threshold_xgb: artifacts/threshold_xgb.pkl
+
+api:
+  host: 0.0.0.0
+  port: 8000
+  max_user_history: 100

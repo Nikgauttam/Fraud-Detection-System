@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache pip dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: pytest tests/ -v --tb=short
+
+      - name: Verify data generator runs
+        run: |
+          mkdir -p data/raw
+          python -c "
+          from src.data_generator import generate_user_profiles, generate_transactions
+          users = generate_user_profiles(num_users=50)
+          df = generate_transactions(users, num_transactions=500, fraud_rate=0.02)
+          df.to_csv('data/raw/transactions.csv', index=False)
+          print('Generated', len(df), 'transactions')
+          "
+
+      - name: Verify feature pipeline runs
+        run: |
+          python -c "
+          import pandas as pd
+          from src.features import build_features
+          df = pd.read_csv('data/raw/transactions.csv')
+          df, cols = build_features(df)
+          assert all(c in df.columns for c in cols), 'Missing feature columns'
+          assert df[cols].isnull().sum().sum() == 0, 'Null values in features'
+          print('Features OK:', cols)
+          "
